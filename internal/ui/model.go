@@ -4,6 +4,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/jonasbn/somafm-player/internal/channels"
 	"github.com/jonasbn/somafm-player/internal/config"
@@ -64,8 +66,11 @@ type Model struct {
 
 	nowPlaying nowPlayingState
 	bands      []float64
-	errMsg     string
-	quitting   bool
+	// noColor makes the visualizer fall back to classic glyphs on terminals
+	// that render no styling, where reverse video would be dropped.
+	noColor  bool
+	errMsg   string
+	quitting bool
 
 	sessionStarted time.Time
 	session        string
@@ -92,6 +97,7 @@ func New(cfg config.Config, chs []channels.Channel, p player.Player, hist *histo
 		hist:            hist,
 		width:           defaultWidth,
 		sessionStarted:  time.Now(),
+		noColor:         lipgloss.ColorProfile() == termenv.Ascii,
 	}
 }
 

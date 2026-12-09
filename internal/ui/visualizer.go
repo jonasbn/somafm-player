@@ -5,7 +5,6 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/lucasb-eyer/go-colorful"
-	"github.com/muesli/termenv"
 
 	"github.com/jonasbn/somafm-player/internal/theme"
 )
@@ -152,17 +151,17 @@ func topEighths(v float64) int {
 }
 
 // renderUpperBar renders a top-anchored fill of v in style, according to
-// visualizerStyle. The reverse style falls back to classic under the Ascii
-// color profile, where termenv drops reverse video along with color and a
-// reversed glyph would draw the wrong shape.
-func renderUpperBar(style lipgloss.Style, v float64, visualizerStyle string) string {
+// visualizerStyle. The reverse style falls back to classic when noColor is
+// set: such terminals drop reverse video along with color, and a reversed
+// glyph would draw the wrong shape.
+func renderUpperBar(style lipgloss.Style, v float64, visualizerStyle string, noColor bool) string {
 	switch visualizerStyle {
 	case visualizerStyleLegacy:
 		return style.Render(string(legacyUpperBarChar(v)))
 	case visualizerStyleClassic:
 		return style.Render(string(classicUpperBarChar(v)))
 	}
-	if lipgloss.ColorProfile() == termenv.Ascii {
+	if noColor {
 		return style.Render(string(classicUpperBarChar(v)))
 	}
 	glyph, reverse := upperBarCell(v)
@@ -241,14 +240,14 @@ func (m Model) renderVisualizerBox(t theme.Theme, width int) string {
 
 		if innerFilled {
 			innerAbove.WriteString(style.Render(string(barChar(inner))))
-			innerBelow.WriteString(renderUpperBar(style, inner, m.cfg.VisualizerStyle))
+			innerBelow.WriteString(renderUpperBar(style, inner, m.cfg.VisualizerStyle, m.noColor))
 		} else {
 			innerAbove.WriteString(" ")
 			innerBelow.WriteString(" ")
 		}
 		if outerFilled {
 			outerAbove.WriteString(style.Render(string(barChar(outer))))
-			outerBelow.WriteString(renderUpperBar(style, outer, m.cfg.VisualizerStyle))
+			outerBelow.WriteString(renderUpperBar(style, outer, m.cfg.VisualizerStyle, m.noColor))
 		} else {
 			outerAbove.WriteString(" ")
 			outerBelow.WriteString(" ")

@@ -195,12 +195,13 @@ func TestLegacyUpperBarChar_MapsLevelsAcrossRange(t *testing.T) {
 	}
 }
 
-// withColorProfile sets lipgloss's global color profile for the duration of
-// the test, since `go test` output isn't a TTY and defaults to Ascii.
-func withColorProfile(t *testing.T, p termenv.Profile) {
+// withV1TrueColor forces lipgloss v1's global profile to TrueColor so styles
+// (including reverse video) are emitted under `go test`, which isn't a TTY.
+// v1 only: removed in the v2 port, where Render always emits styles.
+func withV1TrueColor(t *testing.T) {
 	t.Helper()
 	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(p)
+	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 }
 
@@ -241,8 +242,9 @@ func TestRenderVisualizerBox_TopAndBottomRowsMirrorFillPattern(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsUseReverseVideo(t *testing.T) {
-	withColorProfile(t, termenv.TrueColor)
+	withV1TrueColor(t)
 	m := newTestModel()
+	m.noColor = false
 	// v=0.3 keeps inner partially filled (fraction 0.6, not maxed) and
 	// outer entirely blank, so lines[2]/lines[3] each exercise a partial
 	// glyph with no ambiguity from the plain full block '█'.
@@ -263,8 +265,11 @@ func TestRenderVisualizerBox_BelowCenterRowsUseReverseVideo(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsFallBackWithoutColor(t *testing.T) {
-	withColorProfile(t, termenv.Ascii)
+	// Global profile is TrueColor so only the Model's noColor can trigger
+	// the fallback.
+	withV1TrueColor(t)
 	m := newTestModel()
+	m.noColor = true
 	m.bands = []float64{0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3}
 	out := m.renderVisualizerBox(theme.Get("Nord"), 20)
 	lines := strings.Split(out, "\n")
@@ -280,7 +285,7 @@ func TestRenderVisualizerBox_BelowCenterRowsFallBackWithoutColor(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsFollowVisualizerStyle(t *testing.T) {
-	withColorProfile(t, termenv.TrueColor)
+	withV1TrueColor(t)
 	const reverseVideo = "\x1b[7;"
 	const legacyOnly = "🮂🮃🮄🮅🮆"
 	for _, tc := range []struct {
@@ -298,6 +303,7 @@ func TestRenderVisualizerBox_BelowCenterRowsFollowVisualizerStyle(t *testing.T) 
 		{style: visualizerStyleLegacy, wantReverse: false, wantAny: legacyOnly, wantNone: "▁▂▃▄▅▆▇"},
 	} {
 		m := newTestModel()
+		m.noColor = false
 		m.cfg.VisualizerStyle = tc.style
 		m.bands = []float64{0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3}
 		lines := strings.Split(m.renderVisualizerBox(theme.Get("Nord"), 20), "\n")
