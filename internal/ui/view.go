@@ -180,11 +180,26 @@ func (m Model) fullBoxWidth() int {
 func (m Model) View() tea.View {
 	content := ""
 	if !m.quitting {
-		content = m.render()
+		content = keepLastLines(m.render(), m.height)
 	}
 	v := tea.NewView(content)
 	v.AltScreen = true
 	return v
+}
+
+// keepLastLines trims s to its last n lines when it has more, so a frame
+// taller than the terminal loses its top (logo) rather than its bottom
+// (errors and key hints): Bubble Tea v1 did this itself, v2 in alt-screen
+// mode keeps the top instead. n <= 0 means the height is unknown.
+func keepLastLines(s string, n int) string {
+	if n <= 0 {
+		return s
+	}
+	lines := strings.Split(s, "\n")
+	if len(lines) <= n {
+		return s
+	}
+	return strings.Join(lines[len(lines)-n:], "\n")
 }
 
 // render builds the full frame as a string.

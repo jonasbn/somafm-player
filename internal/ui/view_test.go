@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/jonasbn/somafm-player/internal/config"
@@ -283,5 +284,33 @@ func TestRenderBox_BorderAddsTwoColumnsToWidth(t *testing.T) {
 		if got := lipgloss.Width(lines[0]); got != width+2 {
 			t.Errorf("renderBox(width=%d) top border width = %d, want %d", width, got, width+2)
 		}
+	}
+}
+
+// Bubble Tea v1 kept the bottom of a frame taller than the terminal (the
+// logo scrolled off, the footer stayed). v2's alt-screen renderer keeps the
+// top, so the trim is done here to preserve the v1 behaviour.
+func TestView_TallFrameKeepsFooterAndErrorVisible(t *testing.T) {
+	m := newTestModel()
+	m.errMsg = "stream dropped"
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 10})
+	m = next.(Model)
+
+	lines := strings.Split(m.View().Content, "\n")
+	if len(lines) != 10 {
+		t.Fatalf("View() produced %d lines on a 10-row terminal, want 10", len(lines))
+	}
+	if !strings.Contains(lines[len(lines)-1], "q quit") {
+		t.Errorf("last line should be the footer, got %q", lines[len(lines)-1])
+	}
+	if !strings.Contains(lines[len(lines)-2], "Error: stream dropped") {
+		t.Errorf("second-to-last line should be the error, got %q", lines[len(lines)-2])
+	}
+}
+
+func TestView_FrameNotTrimmedBeforeHeightKnown(t *testing.T) {
+	m := newTestModel() // no WindowSizeMsg yet: height unknown
+	if got := strings.Count(m.View().Content, "\n") + 1; got <= 10 {
+		t.Fatalf("untrimmed frame unexpectedly short (%d lines); test premise broken", got)
 	}
 }

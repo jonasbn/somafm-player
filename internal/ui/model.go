@@ -59,6 +59,8 @@ type Model struct {
 	tunesMode       tunesMode
 	focus           focusArea
 	width           int
+	// height is the terminal's row count, 0 until the first WindowSizeMsg.
+	height int
 
 	player player.Player
 	hist   *history.History
@@ -201,6 +203,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.height = msg.Height
 		return m, nil
 	case tea.ColorProfileMsg:
 		m.noColor = msg.Profile == colorprofile.NoTTY || msg.Profile == colorprofile.ASCII
