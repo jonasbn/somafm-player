@@ -142,6 +142,8 @@ func TestNew_DefaultsToColor(t *testing.T) {
 }
 ```
 
+In `internal/theme/theme_test.go`, change `th.Hot == ""` to `th.Hot == nil`. The other `==` comparisons between `color.Color` values, here and in `logo_test.go`, still work.
+
 In `view_test.go`, change every `out := m.View()` to `out := m.View().Content`. `TestView_EmptyWhenQuitting` asserts `m.View().Content == ""`. Add:
 
 ```go
@@ -163,7 +165,7 @@ Expected: FAIL, because the v2 modules are not yet required (missing module or t
 - `main.go`: `tea.NewProgram(m)` (drop `tea.WithAltScreen()`).
 - `theme.go`: the six colour fields become `color.Color`, and each literal is wrapped as `lipgloss.Color("#2E3440")`. The hex values stay exactly as they are.
 - `logoColor` and `gradientColor` return `color.Color`. `gradientColor` keeps `lipgloss.Color(c.Hex())`.
-  - The input side currently feeds `t.Muted` etc. to `colorful.Hex(string(...))`. Change it to `colorful.MakeColor(t.Muted)`, which accepts a `color.Color`. If it returns `ok == false`, fall back to `t.Accent` converted the same way.
+  - The input side currently feeds `t.Muted` etc. to `colorful.Hex(string(...))`. Change it to `colorful.MakeColor(t.Muted)`, which accepts a `color.Color`. Ignore the bool, the same way the current code ignores `Hex`'s error.
 - `New`: remove the v1 `noColor` initialisation, so it stays `false` until the profile message arrives.
 - `Update`:
   - Add `case tea.ColorProfileMsg: m.noColor = msg.Profile == colorprofile.NoTTY || msg.Profile == colorprofile.ASCII; return m, nil`.
@@ -192,7 +194,7 @@ git add go.mod go.sum main.go internal/
 git commit -m "build(deps)!: migrate to Bubble Tea v2 and Lip Gloss v2"
 ```
 
-Commit body: mention `charm.land` paths, Go 1.26, termenv dropped, closes #25 superseded.
+Commit body: mention `charm.land` paths, Go 1.26, termenv dropped.
 
 ---
 
@@ -218,9 +220,5 @@ In a real terminal, run `go run .` and check:
 
 ```bash
 git push -u origin chore/charm-v2-migration
-gh pr create --title "build(deps)!: migrate to Bubble Tea v2 and Lip Gloss v2" --body "<summary; links spec, evaluation issues #27–#31; 'Supersedes #25'; manual checklist from Step 2; Claude Code footer>"
+gh pr create --title "build(deps)!: migrate to Bubble Tea v2 and Lip Gloss v2" --body "<summary; links spec, evaluation issues #27–#31; manual checklist from Step 2; Claude Code footer>"
 ```
-
-- [ ] **Step 4: Close #25 as superseded**
-
-`gh pr close 25 --comment "Superseded by <new PR URL>: v1.3.11 only deprecates the old module path; we're moving to charm.land/bubbletea/v2."` Run this only after the new PR is opened.

@@ -66,7 +66,7 @@ maintained line. Move somafm-player onto it before v1 stops getting fixes.
 | Visualizer tests | `lipgloss.SetColorProfile(termenv.X)` | set the profile on the Model / pass it in |
 | `go.mod` | `termenv` direct, `go 1.25.0` | `termenv` dropped, `colorprofile` direct, `go 1.26` |
 
-Housekeeping: close PR #25 as superseded, and add a CHANGELOG entry.
+Housekeeping: add a CHANGELOG entry. (#25 and #26 were both merged on 2026-12-09, so the branch starts from v1.3.11 / v1.1.1.)
 
 ## Evaluation issues to file (not part of this PR)
 
