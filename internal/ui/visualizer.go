@@ -153,8 +153,9 @@ func topEighths(v float64) int {
 
 // renderUpperBar renders a top-anchored fill of v in style, according to
 // visualizerStyle. The reverse style falls back to classic when noColor is
-// set: such terminals drop reverse video along with color, and a reversed
-// glyph would draw the wrong shape.
+// set (NoTTY or ASCII colour profile). Under NoTTY all styling is stripped,
+// so a reversed glyph would draw the wrong shape; ASCII keeps reverse video
+// in Bubble Tea v2, but falls back too to match v1, where it was stripped.
 func renderUpperBar(style lipgloss.Style, v float64, visualizerStyle string, noColor bool) string {
 	switch visualizerStyle {
 	case visualizerStyleLegacy:
