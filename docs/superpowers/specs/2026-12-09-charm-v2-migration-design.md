@@ -70,17 +70,17 @@ Housekeeping: close PR #25 as superseded, and add a CHANGELOG entry.
 
 ## Evaluation issues to file (not part of this PR)
 
-Each gets its own GitHub issue titled `Evaluate: ...`:
+Filed as GitHub issues labelled `evaluation`:
 
-1. **Media keys via the kitty keyboard protocol.** v2 exposes
+1. **#27 Media keys via the kitty keyboard protocol.** v2 exposes
    `tea.KeyMediaPlayPause` and related keys, plus `View.KeyboardEnhancements`.
    In terminals that support it, this might be another route for #11.
-2. **Show the now-playing track in the terminal/tab title** via
+2. **#28 Show the now-playing track in the terminal/tab title** via
    `View.WindowTitle`.
-3. **Light/dark theme adaptation** via `tea.BackgroundColorMsg` and
+3. **#29 Light/dark theme adaptation** via `tea.BackgroundColorMsg` and
    `lipgloss.LightDark`.
-4. **Copy the current track to the clipboard** using OSC 52 (`tea.SetClipboard`).
-5. **Whether the new cell-based renderer makes the visualizer smoother or
+4. **#30 Copy the current track to the clipboard** using OSC 52 (`tea.SetClipboard`).
+5. **#31 Whether the new cell-based renderer makes the visualizer smoother or
    cheaper** (frame rate and CPU before and after the port).
 
 ## Left to the builder
