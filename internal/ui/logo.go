@@ -1,9 +1,10 @@
 package ui
 
 import (
+	"image/color"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jonasbn/somafm-player/internal/logo"
 	"github.com/jonasbn/somafm-player/internal/theme"
@@ -18,7 +19,7 @@ const logoFallbackText = "SomaFM"
 // red/warm via each theme's Hot color (already a red-family accent in
 // every theme), while channel-specific art uses the theme's normal
 // Accent color.
-func logoColor(t theme.Theme, isDefault bool) lipgloss.Color {
+func logoColor(t theme.Theme, isDefault bool) color.Color {
 	if isDefault {
 		return t.Hot
 	}

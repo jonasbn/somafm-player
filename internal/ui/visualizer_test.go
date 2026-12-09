@@ -1,13 +1,13 @@
 package ui
 
 import (
+	"image/color"
 	"math"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/lucasb-eyer/go-colorful"
-	"github.com/muesli/termenv"
 
 	"github.com/jonasbn/somafm-player/internal/theme"
 )
@@ -67,16 +67,16 @@ func TestGradientColor_EndpointsMatchThemeStops(t *testing.T) {
 	th := theme.Get("Nord")
 	cases := []struct {
 		v    float64
-		want string
+		want color.Color
 	}{
-		{0, string(th.Muted)},
-		{0.5, string(th.Accent)},
-		{1, string(th.Hot)},
+		{0, th.Muted},
+		{0.5, th.Accent},
+		{1, th.Hot},
 	}
 	for _, c := range cases {
 		got := gradientColor(c.v, th)
-		gotC, _ := colorful.Hex(string(got))
-		wantC, _ := colorful.Hex(c.want)
+		gotC, _ := colorful.MakeColor(got)
+		wantC, _ := colorful.MakeColor(c.want)
 		if dist := gotC.DistanceLab(wantC); dist > 0.01 {
 			t.Errorf("gradientColor(%v) = %v, want close to %v (Lab distance %v)", c.v, got, c.want, dist)
 		}
@@ -195,15 +195,6 @@ func TestLegacyUpperBarChar_MapsLevelsAcrossRange(t *testing.T) {
 	}
 }
 
-// withColorProfile sets lipgloss's global color profile for the duration of
-// the test, since `go test` output isn't a TTY and defaults to Ascii.
-func withColorProfile(t *testing.T, p termenv.Profile) {
-	t.Helper()
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(p)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
-}
-
 func TestRenderVisualizerBox_RendersFourMirroredContentRows(t *testing.T) {
 	m := newTestModel()
 	m.bands = []float64{0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1}
@@ -241,8 +232,8 @@ func TestRenderVisualizerBox_TopAndBottomRowsMirrorFillPattern(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsUseReverseVideo(t *testing.T) {
-	withColorProfile(t, termenv.TrueColor)
 	m := newTestModel()
+	m.noColor = false
 	// v=0.3 keeps inner partially filled (fraction 0.6, not maxed) and
 	// outer entirely blank, so lines[2]/lines[3] each exercise a partial
 	// glyph with no ambiguity from the plain full block '█'.
@@ -263,8 +254,8 @@ func TestRenderVisualizerBox_BelowCenterRowsUseReverseVideo(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsFallBackWithoutColor(t *testing.T) {
-	withColorProfile(t, termenv.Ascii)
 	m := newTestModel()
+	m.noColor = true
 	m.bands = []float64{0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3}
 	out := m.renderVisualizerBox(theme.Get("Nord"), 20)
 	lines := strings.Split(out, "\n")
@@ -280,7 +271,6 @@ func TestRenderVisualizerBox_BelowCenterRowsFallBackWithoutColor(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsFollowVisualizerStyle(t *testing.T) {
-	withColorProfile(t, termenv.TrueColor)
 	const reverseVideo = "\x1b[7;"
 	const legacyOnly = "🮂🮃🮄🮅🮆"
 	for _, tc := range []struct {
@@ -298,6 +288,7 @@ func TestRenderVisualizerBox_BelowCenterRowsFollowVisualizerStyle(t *testing.T) 
 		{style: visualizerStyleLegacy, wantReverse: false, wantAny: legacyOnly, wantNone: "▁▂▃▄▅▆▇"},
 	} {
 		m := newTestModel()
+		m.noColor = false
 		m.cfg.VisualizerStyle = tc.style
 		m.bands = []float64{0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3}
 		lines := strings.Split(m.renderVisualizerBox(theme.Get("Nord"), 20), "\n")
@@ -320,8 +311,8 @@ func TestRenderVisualizerBox_RenderedWidthMatchesCallerRequest(t *testing.T) {
 	for _, width := range []int{20, 40} {
 		out := m.renderVisualizerBox(theme.Get("Nord"), width)
 		lines := strings.Split(out, "\n")
-		if got := len([]rune(lines[0])); got != width+2 {
-			t.Errorf("renderVisualizerBox(width=%d) top border rune-width = %d, want %d (width+2 for the border)", width, got, width+2)
+		if got := lipgloss.Width(lines[0]); got != width+2 {
+			t.Errorf("renderVisualizerBox(width=%d) top border width = %d, want %d (width+2 for the border)", width, got, width+2)
 		}
 	}
 }

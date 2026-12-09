@@ -1,10 +1,14 @@
 package ui
 
 import (
+	"strconv"
 	"testing"
 	"time"
+	"unicode"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/colorprofile"
+
+	tea "charm.land/bubbletea/v2"
 	"github.com/jonasbn/somafm-player/internal/channels"
 	"github.com/jonasbn/somafm-player/internal/config"
 	"github.com/jonasbn/somafm-player/internal/history"
@@ -24,8 +28,37 @@ func newTestModelWithPlayer(p player.Player) Model {
 	return New(config.DefaultConfig(), chs, p, history.New(5))
 }
 
-func key(s string) tea.KeyMsg {
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+// namedKeys maps the key names Update matches on to the events a v2
+// terminal sends for them: named keys carry a Code and no Text.
+var namedKeys = map[string]tea.KeyPressMsg{
+	"enter":  {Code: tea.KeyEnter},
+	"tab":    {Code: tea.KeyTab},
+	"down":   {Code: tea.KeyDown},
+	"up":     {Code: tea.KeyUp},
+	"left":   {Code: tea.KeyLeft},
+	"right":  {Code: tea.KeyRight},
+	"ctrl+c": {Code: 'c', Mod: tea.ModCtrl},
+}
+
+// key builds a key press the way a v2 terminal reports it. Named keys come
+// from namedKeys; a single printable character carries its unshifted Code
+// plus the typed Text, and an upper-case letter also carries ShiftedCode and
+// ModShift, as the decoder sets them. Any other multi-character name panics,
+// so a test can't pass by matching Text by coincidence.
+func key(s string) tea.KeyPressMsg {
+	if k, ok := namedKeys[s]; ok {
+		return k
+	}
+	r := []rune(s)
+	if len(r) != 1 {
+		panic("key: unknown named key " + strconv.Quote(s) + "; add it to namedKeys")
+	}
+	k := tea.KeyPressMsg{Code: unicode.ToLower(r[0]), Text: s}
+	if unicode.IsUpper(r[0]) {
+		k.ShiftedCode = r[0]
+		k.Mod = tea.ModShift
+	}
+	return k
 }
 
 func historyEntry(title, artist, channel string) history.Entry {
@@ -82,19 +115,19 @@ func TestUpdate_TabCyclesThroughThreeFocusAreas(t *testing.T) {
 		t.Fatalf("initial focus = %v, want focusNowPlaying", m.focus)
 	}
 
-	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	next, _ := m.Update(key("tab"))
 	m = next.(Model)
 	if m.focus != focusChannels {
 		t.Fatalf("focus after tab = %v, want focusChannels", m.focus)
 	}
 
-	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	next, _ = m.Update(key("tab"))
 	m = next.(Model)
 	if m.focus != focusTunes {
 		t.Fatalf("focus after second tab = %v, want focusTunes", m.focus)
 	}
 
-	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	next, _ = m.Update(key("tab"))
 	m = next.(Model)
 	if m.focus != focusNowPlaying {
 		t.Fatalf("focus after third tab = %v, want focusNowPlaying", m.focus)
@@ -298,5 +331,104 @@ func TestNew_DefaultsSelectionToZeroWhenLastChannelUnknown(t *testing.T) {
 
 	if m.channelSelected != 0 {
 		t.Fatalf("channelSelected = %d, want 0 when LastChannel is not in the list", m.channelSelected)
+	}
+}
+
+func TestUpdate_ColorProfileMsgSetsNoColor(t *testing.T) {
+	for _, tc := range []struct {
+		p    colorprofile.Profile
+		want bool
+	}{
+		{colorprofile.NoTTY, true},
+		{colorprofile.ASCII, true},
+		{colorprofile.ANSI, false},
+		{colorprofile.ANSI256, false},
+		{colorprofile.TrueColor, false},
+	} {
+		m := newTestModel()
+		next, _ := m.Update(tea.ColorProfileMsg{Profile: tc.p})
+		if got := next.(Model).noColor; got != tc.want {
+			t.Errorf("profile %v: noColor = %v, want %v", tc.p, got, tc.want)
+		}
+	}
+}
+
+func TestNew_DefaultsToColor(t *testing.T) {
+	if newTestModel().noColor {
+		t.Fatal("noColor should be false before any ColorProfileMsg")
+	}
+}
+
+func TestKeyHelper_BuildsNamedKeysAsCodes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		want tea.KeyPressMsg
+	}{
+		{"down", tea.KeyPressMsg{Code: tea.KeyDown}},
+		{"up", tea.KeyPressMsg{Code: tea.KeyUp}},
+		{"left", tea.KeyPressMsg{Code: tea.KeyLeft}},
+		{"right", tea.KeyPressMsg{Code: tea.KeyRight}},
+		{"ctrl+c", tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}},
+		{"H", tea.KeyPressMsg{Code: 'h', ShiftedCode: 'H', Mod: tea.ModShift, Text: "H"}},
+	} {
+		got := key(tc.name)
+		if got != tc.want {
+			t.Errorf("key(%q) = %#v, want %#v", tc.name, got, tc.want)
+		}
+		if got.String() != tc.name {
+			t.Errorf("key(%q).String() = %q, want %q", tc.name, got.String(), tc.name)
+		}
+	}
+}
+
+func TestKeyHelper_PanicsOnUnknownName(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("key(\"pgdown\") should panic: unknown named keys must be mapped explicitly")
+		}
+	}()
+	key("pgdown")
+}
+
+func TestUpdate_ArrowKeysMoveChannelSelection(t *testing.T) {
+	m := newTestModel()
+	m.focus = focusChannels
+
+	next, _ := m.Update(key("down"))
+	m = next.(Model)
+	if m.channelSelected != 1 {
+		t.Fatalf("channelSelected = %d after down, want 1", m.channelSelected)
+	}
+
+	next, _ = m.Update(key("up"))
+	m = next.(Model)
+	if m.channelSelected != 0 {
+		t.Fatalf("channelSelected = %d after up, want 0", m.channelSelected)
+	}
+}
+
+func TestUpdate_ArrowKeysAdjustVolume(t *testing.T) {
+	m := newTestModel()
+	m.cfg.Volume = 50
+
+	next, _ := m.Update(key("right"))
+	m = next.(Model)
+	if m.cfg.Volume != 55 {
+		t.Fatalf("volume after right = %d, want 55", m.cfg.Volume)
+	}
+
+	next, _ = m.Update(key("left"))
+	m = next.(Model)
+	if m.cfg.Volume != 50 {
+		t.Fatalf("volume after left = %d, want 50", m.cfg.Volume)
+	}
+}
+
+func TestUpdate_QuitsOnCtrlC(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	m := newTestModel()
+	_, cmd := m.Update(key("ctrl+c"))
+	if cmd == nil || cmd().(tea.QuitMsg) != (tea.QuitMsg{}) {
+		t.Fatal("expected ctrl+c to produce tea.Quit")
 	}
 }

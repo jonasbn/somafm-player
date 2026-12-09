@@ -3,7 +3,8 @@ package ui
 import (
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/jonasbn/somafm-player/internal/channels"
 	"github.com/jonasbn/somafm-player/internal/config"
@@ -58,14 +59,19 @@ type Model struct {
 	tunesMode       tunesMode
 	focus           focusArea
 	width           int
+	// height is the terminal's row count, 0 until the first WindowSizeMsg.
+	height int
 
 	player player.Player
 	hist   *history.History
 
 	nowPlaying nowPlayingState
 	bands      []float64
-	errMsg     string
-	quitting   bool
+	// noColor makes the visualizer fall back to classic glyphs on terminals
+	// that render no styling, where reverse video would be dropped.
+	noColor  bool
+	errMsg   string
+	quitting bool
 
 	sessionStarted time.Time
 	session        string
@@ -197,10 +203,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.height = msg.Height
 		return m, nil
-	case tea.KeyMsg:
-		switch msg.Type {
-		case tea.KeyTab:
+	case tea.ColorProfileMsg:
+		m.noColor = msg.Profile == colorprofile.NoTTY || msg.Profile == colorprofile.ASCII
+		return m, nil
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "tab":
 			switch m.focus {
 			case focusNowPlaying:
 				m.focus = focusChannels
@@ -210,8 +220,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.focus = focusNowPlaying
 			}
 			return m, nil
-		}
-		switch msg.String() {
 		case "q", "ctrl+c":
 			m.quitting = true
 			_ = config.Save(m.cfg)

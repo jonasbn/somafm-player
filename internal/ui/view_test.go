@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
 	"github.com/jonasbn/somafm-player/internal/config"
 	"github.com/jonasbn/somafm-player/internal/theme"
 )
@@ -126,7 +129,7 @@ func TestFullBoxWidth_SubtractsSingleBoxDecorationOnly(t *testing.T) {
 
 func TestView_HidesVisualizerBoxByDefault(t *testing.T) {
 	m := newTestModel() // config.DefaultConfig() has VisualizerEnabled=false
-	out := m.View()
+	out := m.View().Content
 	// Deliberately excludes '█' (U+2588 FULL BLOCK): renderVolumeBar's
 	// filled-volume glyph in the Now Playing box already uses '█'
 	// unconditionally (config.DefaultConfig().Volume=80 renders 8 of them),
@@ -141,7 +144,7 @@ func TestView_HidesVisualizerBoxByDefault(t *testing.T) {
 func TestView_ShowsVisualizerBoxWhenEnabled(t *testing.T) {
 	m := newTestModel()
 	m.cfg.VisualizerEnabled = true
-	out := m.View()
+	out := m.View().Content
 	if !strings.ContainsAny(out, "▁▂▃▄▅▆▇█") {
 		t.Fatalf("View() output missing visualizer bar characters while enabled:\n%s", out)
 	}
@@ -149,7 +152,7 @@ func TestView_ShowsVisualizerBoxWhenEnabled(t *testing.T) {
 
 func TestView_FooterMentionsVisualizerKey(t *testing.T) {
 	m := newTestModel()
-	if got := m.View(); !strings.Contains(got, "v visualizer") {
+	if got := m.View().Content; !strings.Contains(got, "v visualizer") {
 		t.Fatalf("View() footer missing 'v visualizer' hint:\n%s", got)
 	}
 }
@@ -157,14 +160,14 @@ func TestView_FooterMentionsVisualizerKey(t *testing.T) {
 func TestView_DoesNotPanicWhenQuitting(t *testing.T) {
 	m := newTestModel()
 	m.quitting = true
-	if got := m.View(); got != "" {
+	if got := m.View().Content; got != "" {
 		t.Fatalf("View() while quitting = %q, want empty string", got)
 	}
 }
 
 func TestView_RendersBothBoxesAndFooter(t *testing.T) {
 	m := newTestModel()
-	out := m.View()
+	out := m.View().Content
 
 	if !strings.Contains(out, "Channels") || !strings.Contains(out, "Tunes") {
 		t.Fatalf("View() output missing Channels/Tunes headers:\n%s", out)
@@ -216,7 +219,7 @@ func TestView_PlacesVisualizerBesideNowPlayingWhenWideEnough(t *testing.T) {
 	for i := range m.bands {
 		m.bands[i] = 0.5 + float64(i%4)*0.125 // Varied levels for visual interest
 	}
-	out := m.View()
+	out := m.View().Content
 
 	found := false
 	for _, line := range strings.Split(out, "\n") {
@@ -255,9 +258,59 @@ func TestView_StartsWithRenderedLogo(t *testing.T) {
 	th := theme.Get(m.cfg.Theme)
 	wantLogo := m.renderLogo(th)
 
-	out := m.View()
+	out := m.View().Content
 
 	if !strings.HasPrefix(out, wantLogo) {
 		t.Fatalf("View() does not start with renderLogo() output.\nView():\n%s\nrenderLogo():\n%s", out, wantLogo)
+	}
+}
+
+func TestView_UsesAltScreen(t *testing.T) {
+	if !newTestModel().View().AltScreen {
+		t.Fatal("View().AltScreen = false, want true")
+	}
+}
+
+// renderBox's width argument is the content+padding width; the border adds
+// one column on each side. Lip Gloss v2's Style.Width includes the border,
+// v1's did not, so this pins the v1 layout across the port.
+func TestRenderBox_BorderAddsTwoColumnsToWidth(t *testing.T) {
+	for _, width := range []int{20, 48} {
+		out := renderBox(theme.Get("Nord"), false, width, "Channels", []string{"Groove Salad"}, 0)
+		lines := strings.Split(out, "\n")
+		if len(lines) != 4 { // top border + header + one entry + bottom border
+			t.Fatalf("renderBox(width=%d) produced %d lines, want 4:\n%s", width, len(lines), out)
+		}
+		if got := lipgloss.Width(lines[0]); got != width+2 {
+			t.Errorf("renderBox(width=%d) top border width = %d, want %d", width, got, width+2)
+		}
+	}
+}
+
+// Bubble Tea v1 kept the bottom of a frame taller than the terminal (the
+// logo scrolled off, the footer stayed). v2's alt-screen renderer keeps the
+// top, so the trim is done here to preserve the v1 behaviour.
+func TestView_TallFrameKeepsFooterAndErrorVisible(t *testing.T) {
+	m := newTestModel()
+	m.errMsg = "stream dropped"
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 10})
+	m = next.(Model)
+
+	lines := strings.Split(m.View().Content, "\n")
+	if len(lines) != 10 {
+		t.Fatalf("View() produced %d lines on a 10-row terminal, want 10", len(lines))
+	}
+	if !strings.Contains(lines[len(lines)-1], "q quit") {
+		t.Errorf("last line should be the footer, got %q", lines[len(lines)-1])
+	}
+	if !strings.Contains(lines[len(lines)-2], "Error: stream dropped") {
+		t.Errorf("second-to-last line should be the error, got %q", lines[len(lines)-2])
+	}
+}
+
+func TestView_FrameNotTrimmedBeforeHeightKnown(t *testing.T) {
+	m := newTestModel() // no WindowSizeMsg yet: height unknown
+	if got := strings.Count(m.View().Content, "\n") + 1; got <= 10 {
+		t.Fatalf("untrimmed frame unexpectedly short (%d lines); test premise broken", got)
 	}
 }

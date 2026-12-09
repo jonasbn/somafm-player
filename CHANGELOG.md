@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Migrated the TUI to Bubble Tea v2 and Lip Gloss v2 (`charm.land` module
+  paths); apart from the `NO_COLOR` change below, no user-visible changes
+  intended. Requires Go 1.26 to build.
+- `NO_COLOR` must now be a true value such as `1` or `true` to disable
+  colour (previously any non-empty value worked), and `CLICOLOR=0` no longer
+  disables colour. This follows the colour detection in the new libraries.
+
+### Removed
+
+- Direct dependency on `github.com/muesli/termenv`.
+
 ## [0.6.0] - 2026-10-28
 
 ### Added
@@ -158,6 +173,7 @@ Initial tagged release: a working terminal player for SomaFM stations.
 - Tidied `go.mod` to correctly mark direct dependencies (bubbletea, lipgloss).
 - Isolated `TestUpdate_QuitsOnQ` from the real user config directory.
 
+[Unreleased]: https://github.com/jonasbn/somafm-player/compare/v0.6.0...HEAD
 [0.6.0]: https://github.com/jonasbn/somafm-player/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/jonasbn/somafm-player/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/jonasbn/somafm-player/compare/v0.4.1...v0.5.0
