@@ -3,8 +3,11 @@ package ui
 import (
 	"testing"
 	"time"
+	"unicode"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/colorprofile"
+
+	tea "charm.land/bubbletea/v2"
 	"github.com/jonasbn/somafm-player/internal/channels"
 	"github.com/jonasbn/somafm-player/internal/config"
 	"github.com/jonasbn/somafm-player/internal/history"
@@ -24,8 +27,17 @@ func newTestModelWithPlayer(p player.Player) Model {
 	return New(config.DefaultConfig(), chs, p, history.New(5))
 }
 
-func key(s string) tea.KeyMsg {
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+// key builds a key press the way a v2 terminal reports it: named keys carry
+// no Text, printable keys carry the unshifted Code plus the typed Text.
+func key(s string) tea.KeyPressMsg {
+	switch s {
+	case "enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "tab":
+		return tea.KeyPressMsg{Code: tea.KeyTab}
+	}
+	r := []rune(s)[0]
+	return tea.KeyPressMsg{Code: unicode.ToLower(r), Text: s}
 }
 
 func historyEntry(title, artist, channel string) history.Entry {
@@ -82,19 +94,19 @@ func TestUpdate_TabCyclesThroughThreeFocusAreas(t *testing.T) {
 		t.Fatalf("initial focus = %v, want focusNowPlaying", m.focus)
 	}
 
-	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	next, _ := m.Update(key("tab"))
 	m = next.(Model)
 	if m.focus != focusChannels {
 		t.Fatalf("focus after tab = %v, want focusChannels", m.focus)
 	}
 
-	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	next, _ = m.Update(key("tab"))
 	m = next.(Model)
 	if m.focus != focusTunes {
 		t.Fatalf("focus after second tab = %v, want focusTunes", m.focus)
 	}
 
-	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	next, _ = m.Update(key("tab"))
 	m = next.(Model)
 	if m.focus != focusNowPlaying {
 		t.Fatalf("focus after third tab = %v, want focusNowPlaying", m.focus)
@@ -298,5 +310,30 @@ func TestNew_DefaultsSelectionToZeroWhenLastChannelUnknown(t *testing.T) {
 
 	if m.channelSelected != 0 {
 		t.Fatalf("channelSelected = %d, want 0 when LastChannel is not in the list", m.channelSelected)
+	}
+}
+
+func TestUpdate_ColorProfileMsgSetsNoColor(t *testing.T) {
+	for _, tc := range []struct {
+		p    colorprofile.Profile
+		want bool
+	}{
+		{colorprofile.NoTTY, true},
+		{colorprofile.ASCII, true},
+		{colorprofile.ANSI, false},
+		{colorprofile.ANSI256, false},
+		{colorprofile.TrueColor, false},
+	} {
+		m := newTestModel()
+		next, _ := m.Update(tea.ColorProfileMsg{Profile: tc.p})
+		if got := next.(Model).noColor; got != tc.want {
+			t.Errorf("profile %v: noColor = %v, want %v", tc.p, got, tc.want)
+		}
+	}
+}
+
+func TestNew_DefaultsToColor(t *testing.T) {
+	if newTestModel().noColor {
+		t.Fatal("noColor should be false before any ColorProfileMsg")
 	}
 }

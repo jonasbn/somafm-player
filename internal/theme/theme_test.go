@@ -41,7 +41,7 @@ func TestGet_AllOrderNamesResolve(t *testing.T) {
 func TestThemes_AllHaveDistinctHotColor(t *testing.T) {
 	for _, name := range Order {
 		th := Get(name)
-		if th.Hot == "" {
+		if th.Hot == nil {
 			t.Errorf("%s: Hot color is empty", name)
 		}
 		if th.Hot == th.Accent {

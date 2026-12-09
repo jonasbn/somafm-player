@@ -1,9 +1,10 @@
 package ui
 
 import (
+	"image/color"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/lucasb-eyer/go-colorful"
 
 	"github.com/jonasbn/somafm-player/internal/theme"
@@ -171,16 +172,16 @@ func renderUpperBar(style lipgloss.Style, v float64, visualizerStyle string, noC
 // gradientColor interpolates a bar's color across three stops — Muted (0),
 // Accent (0.5), Hot (1) — using perceptual Lab blending so the transition
 // reads as smooth rather than muddy.
-func gradientColor(v float64, t theme.Theme) lipgloss.Color {
+func gradientColor(v float64, t theme.Theme) color.Color {
 	if v < 0 {
 		v = 0
 	}
 	if v > 1 {
 		v = 1
 	}
-	lo, _ := colorful.Hex(string(t.Muted))
-	mid, _ := colorful.Hex(string(t.Accent))
-	hi, _ := colorful.Hex(string(t.Hot))
+	lo, _ := colorful.MakeColor(t.Muted)
+	mid, _ := colorful.MakeColor(t.Accent)
+	hi, _ := colorful.MakeColor(t.Hot)
 
 	var c colorful.Color
 	if v <= 0.5 {
@@ -255,5 +256,5 @@ func (m Model) renderVisualizerBox(t theme.Theme, width int) string {
 	}
 
 	body := strings.Join([]string{outerAbove.String(), innerAbove.String(), innerBelow.String(), outerBelow.String()}, "\n")
-	return borderStyle(t, false).Width(width).Render(body)
+	return sizedBox(t, false, width).Render(body)
 }

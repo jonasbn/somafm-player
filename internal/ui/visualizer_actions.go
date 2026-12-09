@@ -1,6 +1,6 @@
 package ui
 
-import tea "github.com/charmbracelet/bubbletea"
+import tea "charm.land/bubbletea/v2"
 
 // toggleVisualizer flips the visualizer on/off. Turning it on kicks off
 // the fast visualizer tick loop (Init only schedules that loop once, at

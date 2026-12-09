@@ -3,9 +3,8 @@ package ui
 import (
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/jonasbn/somafm-player/internal/channels"
 	"github.com/jonasbn/somafm-player/internal/config"
@@ -97,7 +96,6 @@ func New(cfg config.Config, chs []channels.Channel, p player.Player, hist *histo
 		hist:            hist,
 		width:           defaultWidth,
 		sessionStarted:  time.Now(),
-		noColor:         lipgloss.ColorProfile() == termenv.Ascii,
 	}
 }
 
@@ -204,9 +202,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		return m, nil
-	case tea.KeyMsg:
-		switch msg.Type {
-		case tea.KeyTab:
+	case tea.ColorProfileMsg:
+		m.noColor = msg.Profile == colorprofile.NoTTY || msg.Profile == colorprofile.ASCII
+		return m, nil
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "tab":
 			switch m.focus {
 			case focusNowPlaying:
 				m.focus = focusChannels
@@ -216,8 +217,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.focus = focusNowPlaying
 			}
 			return m, nil
-		}
-		switch msg.String() {
 		case "q", "ctrl+c":
 			m.quitting = true
 			_ = config.Save(m.cfg)

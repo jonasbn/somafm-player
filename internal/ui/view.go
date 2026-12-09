@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jonasbn/somafm-player/internal/bookmarks"
 	"github.com/jonasbn/somafm-player/internal/theme"
@@ -23,6 +24,16 @@ func borderStyle(t theme.Theme, focused bool) lipgloss.Style {
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(color).
 		Padding(0, 1)
+}
+
+// borderWidth is the rounded border's total horizontal size (1 col each side).
+const borderWidth = 2
+
+// sizedBox returns borderStyle sized so its content plus padding spans width
+// columns and the border sits outside that, as in Lip Gloss v1. Lip Gloss v2's
+// Style.Width includes the border, so the border is added back here.
+func sizedBox(t theme.Theme, focused bool, width int) lipgloss.Style {
+	return borderStyle(t, focused).Width(width + borderWidth)
 }
 
 func (m Model) renderNowPlaying(t theme.Theme) string {
@@ -123,7 +134,7 @@ func renderBox(t theme.Theme, focused bool, width int, header string, lines []st
 		}
 		rendered = append(rendered, prefix+line)
 	}
-	return borderStyle(t, focused).Width(width).Render(strings.Join(rendered, "\n"))
+	return sizedBox(t, focused, width).Render(strings.Join(rendered, "\n"))
 }
 
 func (m Model) renderChannelsBox(t theme.Theme, width int) string {
@@ -164,10 +175,20 @@ func (m Model) fullBoxWidth() int {
 	return usable
 }
 
-func (m Model) View() string {
-	if m.quitting {
-		return ""
+// View wraps the rendered frame in a tea.View. The alt screen stays on even
+// for the empty quitting frame, so the program leaves it cleanly on exit.
+func (m Model) View() tea.View {
+	content := ""
+	if !m.quitting {
+		content = m.render()
 	}
+	v := tea.NewView(content)
+	v.AltScreen = true
+	return v
+}
+
+// render builds the full frame as a string.
+func (m Model) render() string {
 	t := theme.Get(m.cfg.Theme)
 
 	width := m.boxWidth()

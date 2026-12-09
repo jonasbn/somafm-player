@@ -1,13 +1,13 @@
 package ui
 
 import (
+	"image/color"
 	"math"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/lucasb-eyer/go-colorful"
-	"github.com/muesli/termenv"
 
 	"github.com/jonasbn/somafm-player/internal/theme"
 )
@@ -67,16 +67,16 @@ func TestGradientColor_EndpointsMatchThemeStops(t *testing.T) {
 	th := theme.Get("Nord")
 	cases := []struct {
 		v    float64
-		want string
+		want color.Color
 	}{
-		{0, string(th.Muted)},
-		{0.5, string(th.Accent)},
-		{1, string(th.Hot)},
+		{0, th.Muted},
+		{0.5, th.Accent},
+		{1, th.Hot},
 	}
 	for _, c := range cases {
 		got := gradientColor(c.v, th)
-		gotC, _ := colorful.Hex(string(got))
-		wantC, _ := colorful.Hex(c.want)
+		gotC, _ := colorful.MakeColor(got)
+		wantC, _ := colorful.MakeColor(c.want)
 		if dist := gotC.DistanceLab(wantC); dist > 0.01 {
 			t.Errorf("gradientColor(%v) = %v, want close to %v (Lab distance %v)", c.v, got, c.want, dist)
 		}
@@ -195,16 +195,6 @@ func TestLegacyUpperBarChar_MapsLevelsAcrossRange(t *testing.T) {
 	}
 }
 
-// withV1TrueColor forces lipgloss v1's global profile to TrueColor so styles
-// (including reverse video) are emitted under `go test`, which isn't a TTY.
-// v1 only: removed in the v2 port, where Render always emits styles.
-func withV1TrueColor(t *testing.T) {
-	t.Helper()
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
-}
-
 func TestRenderVisualizerBox_RendersFourMirroredContentRows(t *testing.T) {
 	m := newTestModel()
 	m.bands = []float64{0.9, 0.1, 0.5, 0.9, 0.1, 0.5, 0.9, 0.1}
@@ -242,7 +232,6 @@ func TestRenderVisualizerBox_TopAndBottomRowsMirrorFillPattern(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsUseReverseVideo(t *testing.T) {
-	withV1TrueColor(t)
 	m := newTestModel()
 	m.noColor = false
 	// v=0.3 keeps inner partially filled (fraction 0.6, not maxed) and
@@ -265,9 +254,6 @@ func TestRenderVisualizerBox_BelowCenterRowsUseReverseVideo(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsFallBackWithoutColor(t *testing.T) {
-	// Global profile is TrueColor so only the Model's noColor can trigger
-	// the fallback.
-	withV1TrueColor(t)
 	m := newTestModel()
 	m.noColor = true
 	m.bands = []float64{0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3}
@@ -285,7 +271,6 @@ func TestRenderVisualizerBox_BelowCenterRowsFallBackWithoutColor(t *testing.T) {
 }
 
 func TestRenderVisualizerBox_BelowCenterRowsFollowVisualizerStyle(t *testing.T) {
-	withV1TrueColor(t)
 	const reverseVideo = "\x1b[7;"
 	const legacyOnly = "🮂🮃🮄🮅🮆"
 	for _, tc := range []struct {
@@ -326,8 +311,8 @@ func TestRenderVisualizerBox_RenderedWidthMatchesCallerRequest(t *testing.T) {
 	for _, width := range []int{20, 40} {
 		out := m.renderVisualizerBox(theme.Get("Nord"), width)
 		lines := strings.Split(out, "\n")
-		if got := len([]rune(lines[0])); got != width+2 {
-			t.Errorf("renderVisualizerBox(width=%d) top border rune-width = %d, want %d (width+2 for the border)", width, got, width+2)
+		if got := lipgloss.Width(lines[0]); got != width+2 {
+			t.Errorf("renderVisualizerBox(width=%d) top border width = %d, want %d (width+2 for the border)", width, got, width+2)
 		}
 	}
 }

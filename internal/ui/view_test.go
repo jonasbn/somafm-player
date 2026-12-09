@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/jonasbn/somafm-player/internal/config"
 	"github.com/jonasbn/somafm-player/internal/theme"
 )
@@ -126,7 +128,7 @@ func TestFullBoxWidth_SubtractsSingleBoxDecorationOnly(t *testing.T) {
 
 func TestView_HidesVisualizerBoxByDefault(t *testing.T) {
 	m := newTestModel() // config.DefaultConfig() has VisualizerEnabled=false
-	out := m.View()
+	out := m.View().Content
 	// Deliberately excludes '█' (U+2588 FULL BLOCK): renderVolumeBar's
 	// filled-volume glyph in the Now Playing box already uses '█'
 	// unconditionally (config.DefaultConfig().Volume=80 renders 8 of them),
@@ -141,7 +143,7 @@ func TestView_HidesVisualizerBoxByDefault(t *testing.T) {
 func TestView_ShowsVisualizerBoxWhenEnabled(t *testing.T) {
 	m := newTestModel()
 	m.cfg.VisualizerEnabled = true
-	out := m.View()
+	out := m.View().Content
 	if !strings.ContainsAny(out, "▁▂▃▄▅▆▇█") {
 		t.Fatalf("View() output missing visualizer bar characters while enabled:\n%s", out)
 	}
@@ -149,7 +151,7 @@ func TestView_ShowsVisualizerBoxWhenEnabled(t *testing.T) {
 
 func TestView_FooterMentionsVisualizerKey(t *testing.T) {
 	m := newTestModel()
-	if got := m.View(); !strings.Contains(got, "v visualizer") {
+	if got := m.View().Content; !strings.Contains(got, "v visualizer") {
 		t.Fatalf("View() footer missing 'v visualizer' hint:\n%s", got)
 	}
 }
@@ -157,14 +159,14 @@ func TestView_FooterMentionsVisualizerKey(t *testing.T) {
 func TestView_DoesNotPanicWhenQuitting(t *testing.T) {
 	m := newTestModel()
 	m.quitting = true
-	if got := m.View(); got != "" {
+	if got := m.View().Content; got != "" {
 		t.Fatalf("View() while quitting = %q, want empty string", got)
 	}
 }
 
 func TestView_RendersBothBoxesAndFooter(t *testing.T) {
 	m := newTestModel()
-	out := m.View()
+	out := m.View().Content
 
 	if !strings.Contains(out, "Channels") || !strings.Contains(out, "Tunes") {
 		t.Fatalf("View() output missing Channels/Tunes headers:\n%s", out)
@@ -216,7 +218,7 @@ func TestView_PlacesVisualizerBesideNowPlayingWhenWideEnough(t *testing.T) {
 	for i := range m.bands {
 		m.bands[i] = 0.5 + float64(i%4)*0.125 // Varied levels for visual interest
 	}
-	out := m.View()
+	out := m.View().Content
 
 	found := false
 	for _, line := range strings.Split(out, "\n") {
@@ -255,9 +257,31 @@ func TestView_StartsWithRenderedLogo(t *testing.T) {
 	th := theme.Get(m.cfg.Theme)
 	wantLogo := m.renderLogo(th)
 
-	out := m.View()
+	out := m.View().Content
 
 	if !strings.HasPrefix(out, wantLogo) {
 		t.Fatalf("View() does not start with renderLogo() output.\nView():\n%s\nrenderLogo():\n%s", out, wantLogo)
+	}
+}
+
+func TestView_UsesAltScreen(t *testing.T) {
+	if !newTestModel().View().AltScreen {
+		t.Fatal("View().AltScreen = false, want true")
+	}
+}
+
+// renderBox's width argument is the content+padding width; the border adds
+// one column on each side. Lip Gloss v2's Style.Width includes the border,
+// v1's did not, so this pins the v1 layout across the port.
+func TestRenderBox_BorderAddsTwoColumnsToWidth(t *testing.T) {
+	for _, width := range []int{20, 48} {
+		out := renderBox(theme.Get("Nord"), false, width, "Channels", []string{"Groove Salad"}, 0)
+		lines := strings.Split(out, "\n")
+		if len(lines) != 4 { // top border + header + one entry + bottom border
+			t.Fatalf("renderBox(width=%d) produced %d lines, want 4:\n%s", width, len(lines), out)
+		}
+		if got := lipgloss.Width(lines[0]); got != width+2 {
+			t.Errorf("renderBox(width=%d) top border width = %d, want %d", width, got, width+2)
+		}
 	}
 }
