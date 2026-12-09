@@ -10,7 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Migrated the TUI to Bubble Tea v2 and Lip Gloss v2 (`charm.land` module
-  paths); no user-visible changes intended. Requires Go 1.26 to build.
+  paths); apart from the `NO_COLOR` change below, no user-visible changes
+  intended. Requires Go 1.26 to build.
+- `NO_COLOR` must now be a true value such as `1` or `true` to disable
+  colour (previously any non-empty value worked), and `CLICOLOR=0` no longer
+  disables colour. This follows the colour detection in the new libraries.
 
 ### Removed
 
