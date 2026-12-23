@@ -10,7 +10,7 @@ require (
 	github.com/hajimehoshi/oto v1.0.2
 	github.com/lucasb-eyer/go-colorful v1.4.1
 	github.com/romantomjak/shoutcast v1.2.0
-	gonum.org/v1/gonum v0.17.0
+	gonum.org/v1/gonum v0.18.0
 )
 
 require (
