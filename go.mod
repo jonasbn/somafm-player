@@ -3,7 +3,7 @@ module github.com/jonasbn/somafm-player
 go 1.26.0
 
 require (
-	charm.land/bubbletea/v2 v2.3.0
+	charm.land/bubbletea/v2 v2.4.1
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/hajimehoshi/go-mp3 v0.3.4
